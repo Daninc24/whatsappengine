@@ -1,0 +1,567 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard - WhatsApp Commerce</title>
+    <link rel="stylesheet" href="styles/main.css">
+    <link rel="stylesheet" href="styles/dashboard.css">
+</head>
+<body>
+    <div class="app-layout">
+        <!-- Header -->
+        <header class="app-header">
+            <div class="header-content">
+                <h1>📱 My Store</h1>
+                <div class="header-actions">
+                    <button id="shareStoreBtn" class="btn-secondary">Share Store</button>
+                    <button id="logoutBtn" class="btn-outline">Logout</button>
+                </div>
+            </div>
+        </header>
+
+        <!-- Navigation -->
+        <nav class="app-nav">
+            <button class="nav-item active" data-section="overview">Overview</button>
+            <button class="nav-item" data-section="products">Products</button>
+            <button class="nav-item" data-section="orders">Orders</button>
+            <button class="nav-item" data-section="customers">Customers</button>
+            <button class="nav-item" data-section="settings">Settings</button>
+        </nav>
+
+        <!-- Main Content -->
+        <main class="app-main">
+            <!-- Success/Error Messages -->
+            <div id="successContainer" class="hidden"></div>
+            <div id="errorContainer" class="hidden"></div>
+            
+            <!-- Overview Section -->
+            <section id="overview" class="section active">
+                <div class="stats-grid">
+                    <div class="stat-card">
+                        <h3>Total Revenue</h3>
+                        <p class="stat-value" id="totalRevenue">KES 0</p>
+                    </div>
+                    <div class="stat-card">
+                        <h3>Pending Orders</h3>
+                        <p class="stat-value" id="pendingOrders">0</p>
+                    </div>
+                    <div class="stat-card">
+                        <h3>Total Products</h3>
+                        <p class="stat-value" id="totalProducts">0</p>
+                    </div>
+                    <div class="stat-card">
+                        <h3>Total Customers</h3>
+                        <p class="stat-value" id="totalCustomers">0</p>
+                    </div>
+                </div>
+
+                <div class="recent-orders">
+                    <h3>Recent Orders</h3>
+                    <div id="recentOrdersList" class="orders-list">
+                        <!-- Orders will be loaded here -->
+                    </div>
+                </div>
+            </section>
+
+            <!-- Products Section -->
+            <section id="products" class="section">
+                <div class="products-header">
+                    <div class="section-title">
+                        <h2>📦 Products</h2>
+                        <div class="products-stats">
+                            <span class="stat-item">
+                                <span id="totalProductsCount">0</span>
+                                <label>Total</label>
+                            </span>
+                            <span class="stat-item">
+                                <span id="activeProductsCount">0</span>
+                                <label>Active</label>
+                            </span>
+                            <span class="stat-item">
+                                <span id="lowStockCount">0</span>
+                                <label>Low Stock</label>
+                            </span>
+                        </div>
+                    </div>
+                    
+                    <div class="products-actions">
+                        <button id="addProductBtn" class="btn-primary">
+                            <span>➕</span> Add Product
+                        </button>
+                        <button id="bulkActionsBtn" class="btn-secondary" style="display: none;">
+                            <span>⚡</span> Bulk Actions
+                        </button>
+                        <button id="productAnalyticsBtn" class="btn-outline">
+                            <span>📊</span> Analytics
+                        </button>
+                    </div>
+                </div>
+
+                <div class="products-filters">
+                    <div class="filter-group">
+                        <input type="text" id="productSearch" placeholder="🔍 Search products..." class="search-input">
+                        
+                        <select id="categoryFilter" class="filter-select">
+                            <option value="">All Categories</option>
+                        </select>
+                        
+                        <select id="stockFilter" class="filter-select">
+                            <option value="">All Stock Status</option>
+                            <option value="in_stock">In Stock</option>
+                            <option value="low_stock">Low Stock</option>
+                            <option value="out_of_stock">Out of Stock</option>
+                        </select>
+                        
+                        <select id="featuredFilter" class="filter-select">
+                            <option value="">All Products</option>
+                            <option value="true">Featured Only</option>
+                            <option value="false">Non-Featured</option>
+                        </select>
+                    </div>
+                    
+                    <div class="sort-group">
+                        <select id="sortBy" class="sort-select">
+                            <option value="created_at">Date Created</option>
+                            <option value="name">Name</option>
+                            <option value="price">Price</option>
+                            <option value="sales_count">Sales</option>
+                            <option value="views_count">Views</option>
+                        </select>
+                        
+                        <select id="sortOrder" class="sort-select">
+                            <option value="desc">Descending</option>
+                            <option value="asc">Ascending</option>
+                        </select>
+                        
+                        <button id="clearFiltersBtn" class="btn-outline">Clear Filters</button>
+                    </div>
+                </div>
+
+                <div class="products-view-toggle">
+                    <button id="gridViewBtn" class="view-btn active" data-view="grid">
+                        <span>⊞</span> Grid
+                    </button>
+                    <button id="listViewBtn" class="view-btn" data-view="list">
+                        <span>☰</span> List
+                    </button>
+                </div>
+
+                <div id="productsList" class="products-container grid-view">
+                    <!-- Products will be loaded here -->
+                </div>
+
+                <div class="products-pagination">
+                    <div class="pagination-info">
+                        <span id="paginationInfo">Showing 0 of 0 products</span>
+                    </div>
+                    <div class="pagination-controls">
+                        <button id="prevPageBtn" class="btn-outline" disabled>← Previous</button>
+                        <span id="pageNumbers"></span>
+                        <button id="nextPageBtn" class="btn-outline" disabled>Next →</button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Orders Section -->
+            <section id="orders" class="section">
+                <div class="section-header">
+                    <h2>Orders</h2>
+                    <select id="orderStatusFilter">
+                        <option value="">All Orders</option>
+                        <option value="pending">Pending</option>
+                        <option value="confirmed">Confirmed</option>
+                        <option value="paid">Paid</option>
+                        <option value="delivered">Delivered</option>
+                    </select>
+                </div>
+                <div id="ordersList" class="orders-list">
+                    <!-- Orders will be loaded here -->
+                </div>
+            </section>
+
+            <!-- Customers Section -->
+            <section id="customers" class="section">
+                <div class="section-header">
+                    <h2>Customers</h2>
+                    <div class="customer-stats">
+                        <div class="stat-item">
+                            <span id="totalCustomersCount">0</span>
+                            <label>Total Customers</label>
+                        </div>
+                        <div class="stat-item">
+                            <span id="repeatCustomersRate">0%</span>
+                            <label>Repeat Rate</label>
+                        </div>
+                    </div>
+                </div>
+                <div id="customersList" class="customers-list">
+                    <!-- Customers will be loaded here -->
+                </div>
+            </section>
+
+            <!-- Settings Section -->
+            <section id="settings" class="section">
+                <h2>Business Settings</h2>
+                <form id="businessForm" class="settings-form">
+                    <div class="form-group">
+                        <label for="businessName">Business Name</label>
+                        <input type="text" id="businessName" required>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="businessLocation">Location</label>
+                        <input type="text" id="businessLocation" required>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="businessDescription">Description</label>
+                        <textarea id="businessDescription" rows="3"></textarea>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="whatsappNumber">WhatsApp Number</label>
+                        <input type="tel" id="whatsappNumber" readonly>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="storeUrl">Store URL</label>
+                        <input type="url" id="storeUrl" readonly>
+                        <button type="button" id="copyUrlBtn" class="btn-secondary">Copy</button>
+                    </div>
+                    
+                    <button type="submit" class="btn-primary">Update Settings</button>
+                </form>
+            </section>
+        </main>
+    </div>
+
+    <!-- Advanced Product Modal -->
+    <div id="productModal" class="modal hidden">
+        <div class="modal-content large-modal">
+            <div class="modal-header">
+                <h3 id="productModalTitle">Add Product</h3>
+                <button class="modal-close">&times;</button>
+            </div>
+            
+            <div class="modal-tabs">
+                <button class="tab-btn active" data-tab="basic">📋 Basic Info</button>
+                <button class="tab-btn" data-tab="pricing">💰 Pricing & Inventory</button>
+                <button class="tab-btn" data-tab="details">🔧 Details & SEO</button>
+            </div>
+            
+            <form id="productForm" novalidate>
+                <!-- Basic Info Tab -->
+                <div class="tab-content active" id="basic-tab">
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="productName">Product Name *</label>
+                            <input type="text" id="productName" required placeholder="e.g., iPhone 15 Pro">
+                        </div>
+                        
+                        <div class="form-group">
+                            <label for="productCategory">Category</label>
+                            <select id="productCategory">
+                                <option value="">Select category</option>
+                                <option value="electronics">Electronics</option>
+                                <option value="fashion">Fashion & Clothing</option>
+                                <option value="food">Food & Beverages</option>
+                                <option value="beauty">Beauty & Personal Care</option>
+                                <option value="home">Home & Garden</option>
+                                <option value="sports">Sports & Fitness</option>
+                                <option value="books">Books & Education</option>
+                                <option value="automotive">Automotive</option>
+                                <option value="services">Services</option>
+                                <option value="other">Other</option>
+                            </select>
+                        </div>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="productDescription">Description</label>
+                        <textarea id="productDescription" rows="4" placeholder="Describe your product, its features, benefits..."></textarea>
+                    </div>
+                    
+                    <!-- Enhanced Image Upload Section -->
+                    <div class="form-group image-upload-section">
+                        <label>Product Image</label>
+                        <div class="image-upload-container">
+                            <div class="image-preview" id="imagePreview">
+                                <div class="upload-placeholder">
+                                    <div class="upload-icon">📷</div>
+                                    <p>Click to upload or drag & drop</p>
+                                    <small>JPEG, PNG, WebP • Max 5MB • Recommended: 800x800px</small>
+                                </div>
+                                <img id="previewImage" style="display: none;" alt="Product preview">
+                                <div class="image-actions" style="display: none;">
+                                    <button type="button" class="btn-secondary btn-sm" onclick="dashboard.changeImage()">Change</button>
+                                    <button type="button" class="btn-danger btn-sm" onclick="dashboard.removeImage()">Remove</button>
+                                </div>
+                            </div>
+                            <input type="file" id="productImageFile" accept="image/jpeg,image/png,image/webp" style="display: none;">
+                            <div class="upload-progress" id="uploadProgress" style="display: none;">
+                                <div class="progress-bar">
+                                    <div class="progress-fill" id="progressFill"></div>
+                                </div>
+                                <span class="progress-text" id="progressText">0%</span>
+                            </div>
+                        </div>
+                        <input type="hidden" id="productImageUrl" name="image_url">
+                    </div>
+                    
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="productTags">Tags (comma-separated)</label>
+                            <input type="text" id="productTags" placeholder="smartphone, apple, premium">
+                            <small>Help customers find your product</small>
+                        </div>
+                    </div>
+                    
+                    <div class="form-row">
+                        <div class="form-group checkbox-group">
+                            <label>
+                                <input type="checkbox" id="productFeatured">
+                                <span class="checkmark"></span>
+                                Featured Product
+                            </label>
+                            <small>Featured products appear first in your store</small>
+                        </div>
+                        
+                        <div class="form-group checkbox-group">
+                            <label>
+                                <input type="checkbox" id="productActive" checked>
+                                <span class="checkmark"></span>
+                                Active
+                            </label>
+                            <small>Only active products are visible to customers</small>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Pricing & Inventory Tab -->
+                <div class="tab-content" id="pricing-tab">
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="productPrice">Regular Price *</label>
+                            <input type="number" id="productPrice" step="0.01" required placeholder="0.00">
+                        </div>
+                        
+                        <div class="form-group">
+                            <label for="productDiscountPrice">Discount Price</label>
+                            <input type="number" id="productDiscountPrice" step="0.01" placeholder="0.00">
+                            <small>Leave empty if no discount</small>
+                        </div>
+                    </div>
+                    
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="productStock">Stock Quantity *</label>
+                            <input type="number" id="productStock" min="0" required placeholder="0">
+                        </div>
+                        
+                        <div class="form-group">
+                            <label for="productLowStockThreshold">Low Stock Alert</label>
+                            <input type="number" id="productLowStockThreshold" min="0" placeholder="5">
+                            <small>Alert when stock falls below this number</small>
+                        </div>
+                    </div>
+                    
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="productMinOrder">Min Order Quantity</label>
+                            <input type="number" id="productMinOrder" min="1" placeholder="1">
+                        </div>
+                        
+                        <div class="form-group">
+                            <label for="productMaxOrder">Max Order Quantity</label>
+                            <input type="number" id="productMaxOrder" min="1" placeholder="Leave empty for no limit">
+                        </div>
+                    </div>
+                    
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="productSku">SKU</label>
+                            <input type="text" id="productSku" placeholder="Auto-generated if empty">
+                            <small>Stock Keeping Unit for inventory tracking</small>
+                        </div>
+                        
+                        <div class="form-group">
+                            <label for="productWeight">Weight (kg)</label>
+                            <input type="number" id="productWeight" step="0.01" placeholder="0.00">
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Details & SEO Tab -->
+                <div class="tab-content" id="details-tab">
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="productLength">Length (cm)</label>
+                            <input type="number" id="productLength" step="0.1" placeholder="0.0">
+                        </div>
+                        
+                        <div class="form-group">
+                            <label for="productWidth">Width (cm)</label>
+                            <input type="number" id="productWidth" step="0.1" placeholder="0.0">
+                        </div>
+                        
+                        <div class="form-group">
+                            <label for="productHeight">Height (cm)</label>
+                            <input type="number" id="productHeight" step="0.1" placeholder="0.0">
+                        </div>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="productMetaTitle">SEO Title</label>
+                        <input type="text" id="productMetaTitle" placeholder="Optimized title for search engines">
+                        <small>Recommended: 50-60 characters</small>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="productMetaDescription">SEO Description</label>
+                        <textarea id="productMetaDescription" rows="3" placeholder="Brief description for search engines"></textarea>
+                        <small>Recommended: 150-160 characters</small>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="productNotes">Internal Notes</label>
+                        <textarea id="productNotes" rows="3" placeholder="Private notes for your reference (not visible to customers)"></textarea>
+                    </div>
+                </div>
+                
+                <div class="modal-actions">
+                    <button type="button" class="btn-secondary" onclick="closeProductModal()">Cancel</button>
+                    <button type="button" class="btn-outline" id="duplicateProductBtn" style="display: none;">Duplicate</button>
+                    <button type="submit" class="btn-primary">Save Product</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Bulk Actions Modal -->
+    <div id="bulkActionsModal" class="modal hidden">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>Bulk Actions</h3>
+                <button class="modal-close">&times;</button>
+            </div>
+            
+            <div class="bulk-actions-content">
+                <p>Selected <span id="selectedCount">0</span> products</p>
+                
+                <div class="bulk-action-group">
+                    <h4>Update Status</h4>
+                    <div class="action-buttons">
+                        <button class="btn-secondary" onclick="dashboard.bulkUpdateStatus(true)">Activate</button>
+                        <button class="btn-secondary" onclick="dashboard.bulkUpdateStatus(false)">Deactivate</button>
+                    </div>
+                </div>
+                
+                <div class="bulk-action-group">
+                    <h4>Update Featured</h4>
+                    <div class="action-buttons">
+                        <button class="btn-secondary" onclick="dashboard.bulkUpdateFeatured(true)">Make Featured</button>
+                        <button class="btn-secondary" onclick="dashboard.bulkUpdateFeatured(false)">Remove Featured</button>
+                    </div>
+                </div>
+                
+                <div class="bulk-action-group">
+                    <h4>Update Category</h4>
+                    <div class="form-group">
+                        <select id="bulkCategory">
+                            <option value="">Select category</option>
+                            <option value="electronics">Electronics</option>
+                            <option value="fashion">Fashion & Clothing</option>
+                            <option value="food">Food & Beverages</option>
+                            <option value="beauty">Beauty & Personal Care</option>
+                            <option value="home">Home & Garden</option>
+                            <option value="sports">Sports & Fitness</option>
+                            <option value="books">Books & Education</option>
+                            <option value="automotive">Automotive</option>
+                            <option value="services">Services</option>
+                            <option value="other">Other</option>
+                        </select>
+                        <button class="btn-secondary" onclick="dashboard.bulkUpdateCategory()">Update Category</button>
+                    </div>
+                </div>
+                
+                <div class="bulk-action-group danger">
+                    <h4>Danger Zone</h4>
+                    <button class="btn-danger" onclick="dashboard.bulkDeleteProducts()">Delete Selected</button>
+                </div>
+            </div>
+            
+            <div class="modal-actions">
+                <button type="button" class="btn-secondary" onclick="dashboard.closeBulkModal()">Close</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Product Analytics Modal -->
+    <div id="analyticsModal" class="modal hidden">
+        <div class="modal-content large-modal">
+            <div class="modal-header">
+                <h3>📊 Product Analytics</h3>
+                <button class="modal-close">&times;</button>
+            </div>
+            
+            <div class="analytics-content">
+                <div class="analytics-summary">
+                    <div class="summary-card">
+                        <h4>Total Products</h4>
+                        <span class="summary-value" id="analyticsTotal">0</span>
+                    </div>
+                    <div class="summary-card">
+                        <h4>Average Price</h4>
+                        <span class="summary-value" id="analyticsAvgPrice">KES 0</span>
+                    </div>
+                    <div class="summary-card">
+                        <h4>Out of Stock</h4>
+                        <span class="summary-value" id="analyticsOutOfStock">0</span>
+                    </div>
+                    <div class="summary-card">
+                        <h4>Low Stock</h4>
+                        <span class="summary-value" id="analyticsLowStock">0</span>
+                    </div>
+                </div>
+                
+                <div class="analytics-sections">
+                    <div class="analytics-section">
+                        <h4>🏆 Top Selling Products</h4>
+                        <div id="topSellingList" class="analytics-list">
+                            <!-- Top selling products will be loaded here -->
+                        </div>
+                    </div>
+                    
+                    <div class="analytics-section">
+                        <h4>⚠️ Low Stock Alerts</h4>
+                        <div id="lowStockList" class="analytics-list">
+                            <!-- Low stock products will be loaded here -->
+                        </div>
+                    </div>
+                    
+                    <div class="analytics-section">
+                        <h4>📊 Category Distribution</h4>
+                        <div id="categoryChart" class="chart-container">
+                            <!-- Category chart will be loaded here -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="modal-actions">
+                <button type="button" class="btn-secondary" onclick="dashboard.closeAnalyticsModal()">Close</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="loading" class="loading hidden">
+        <div class="spinner"></div>
+        <p>Loading...</p>
+    </div>
+
+    <script src="js/config.js"></script>
+    <script src="js/api.js"></script>
+    <script src="js/dashboard.js"></script>
+</body>
+</html>

@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title id="storeTitle">Store - WhatsApp Commerce</title>
+    <link rel="stylesheet" href="styles/main.css">
+    <link rel="stylesheet" href="styles/store.css">
+</head>
+<body>
+    <div class="store-container">
+        <!-- Store Header -->
+        <header class="store-header">
+            <div class="store-info">
+                <div class="store-logo">
+                    <img id="storeLogo" src="" alt="Store Logo" class="hidden">
+                    <div id="storeLogoPlaceholder" class="logo-placeholder">🏪</div>
+                </div>
+                <div class="store-details">
+                    <h1 id="storeName">Loading...</h1>
+                    <p id="storeDescription" class="store-description"></p>
+                    <p id="storeLocation" class="store-location"></p>
+                </div>
+            </div>
+            <div class="store-actions">
+                <button id="whatsappBtn" class="btn-whatsapp">
+                    📱 Chat on WhatsApp
+                </button>
+            </div>
+        </header>
+
+        <!-- Products Grid -->
+        <main class="store-main">
+            <div class="products-section">
+                <h2>Our Products</h2>
+                <div id="storeProducts" class="store-products-grid">
+                    <!-- Products will be loaded here -->
+                </div>
+            </div>
+
+            <!-- Cart -->
+            <div id="cart" class="cart hidden">
+                <div class="cart-header">
+                    <h3>Your Order</h3>
+                    <button id="closeCartBtn" class="btn-outline">×</button>
+                </div>
+                <div id="cartItems" class="cart-items">
+                    <!-- Cart items will be added here -->
+                </div>
+                <div class="cart-footer">
+                    <div class="cart-total">
+                        <strong>Total: KES <span id="cartTotal">0</span></strong>
+                    </div>
+                    <button id="orderViaWhatsAppBtn" class="btn-primary">
+                        Order via WhatsApp
+                    </button>
+                </div>
+            </div>
+        </main>
+
+        <!-- Floating Cart Button -->
+        <button id="cartToggle" class="cart-toggle hidden">
+            🛒 <span id="cartCount">0</span>
+        </button>
+    </div>
+
+    <!-- Product Modal -->
+    <div id="productModal" class="modal hidden">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 id="modalProductName">Product Details</h3>
+                <button class="modal-close">&times;</button>
+            </div>
+            <div class="modal-body">
+                <img id="modalProductImage" src="" alt="Product Image" class="product-image">
+                <div class="product-details">
+                    <p id="modalProductDescription" class="product-description"></p>
+                    <p class="product-price">KES <span id="modalProductPrice">0</span></p>
+                    <div class="quantity-selector">
+                        <label for="productQuantity">Quantity:</label>
+                        <div class="quantity-controls">
+                            <button type="button" id="decreaseQty">-</button>
+                            <input type="number" id="productQuantity" value="1" min="1">
+                            <button type="button" id="increaseQty">+</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-actions">
+                <button type="button" class="btn-secondary" onclick="closeProductModal()">Cancel</button>
+                <button type="button" id="addToCartBtn" class="btn-primary">Add to Cart</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Loading -->
+    <div id="loading" class="loading">
+        <div class="spinner"></div>
+        <p>Loading store...</p>
+    </div>
+
+    <!-- Error Message -->
+    <div id="errorMessage" class="error-message hidden">
+        <h2>Store Not Found</h2>
+        <p>The store you're looking for doesn't exist or is no longer available.</p>
+    </div>
+
+    <script src="js/config.js"></script>
+    <script src="js/api.js"></script>
+    <script src="js/store.js"></script>
+</body>
+</html>
