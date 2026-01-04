@@ -1,8 +1,22 @@
 // Configuration
+// Configuration
+const getBaseUrl = () => {
+    const host = window.location.hostname;
+    const protocol = window.location.protocol;
+    // If we're running locally, assume backend is on port 8000 of the same host
+    if (host === 'localhost' || host === '127.0.0.1') {
+        return `${protocol}//${host}:8000`;
+    }
+    // Production/Deployed logic could go here
+    return `${protocol}//${host}:8000`;
+};
+
+const BASE_URL = getBaseUrl();
+
 const CONFIG = {
-    API_BASE_URL: 'http://127.0.0.1:8000/api/v1',
-    STATIC_BASE_URL: 'http://127.0.0.1:8000',
-    APP_BASE_URL: 'http://127.0.0.1:8080',
+    API_BASE_URL: `${BASE_URL}/api/v1`,
+    STATIC_BASE_URL: BASE_URL,
+    APP_BASE_URL: window.location.origin,
     STORAGE_KEYS: {
         TOKEN: 'whatsapp_commerce_token',
         USER: 'whatsapp_commerce_user',
@@ -14,12 +28,12 @@ const CONFIG = {
 const Performance = {
     enabled: window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1',
     timers: new Map(),
-    
+
     start(label) {
         if (!this.enabled) return;
         this.timers.set(label, performance.now());
     },
-    
+
     end(label) {
         if (!this.enabled) return;
         const start = this.timers.get(label);
@@ -30,7 +44,7 @@ const Performance = {
             return duration;
         }
     },
-    
+
     measure(label, fn) {
         return async (...args) => {
             this.start(label);
@@ -147,13 +161,13 @@ const Utils = {
     // Generate WhatsApp message
     generateWhatsAppMessage(businessName, items, total) {
         let message = `Hi! I'd like to place an order from ${businessName}:\n\n`;
-        
+
         items.forEach(item => {
             message += `• ${item.name} x${item.quantity} - KES ${item.total}\n`;
         });
-        
+
         message += `\nTotal: KES ${total}\n\nPlease confirm my order. Thank you!`;
-        
+
         return encodeURIComponent(message);
     },
 

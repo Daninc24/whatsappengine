@@ -1,4 +1,4 @@
-from fastapi import APIRouter, HTTPException, status, Depends
+from fastapi import APIRouter, HTTPException, status, Depends, Request
 from motor.motor_asyncio import AsyncIOMotorDatabase
 from datetime import timedelta
 import secrets
@@ -8,6 +8,7 @@ from database import get_database
 from models import UserCreate, UserLogin, Token, User, OTPVerify
 from auth import authenticate_user, create_access_token, get_password_hash, get_current_user
 from config import settings
+from validation import sanitize_string, validate_phone_number, validate_email
 
 router = APIRouter()
 
@@ -17,11 +18,26 @@ def generate_otp() -> str:
 
 @router.post("/register", response_model=dict)
 async def register(
+    request: Request,
     user_data: UserCreate,
     db: AsyncIOMotorDatabase = Depends(get_database)
 ):
+    # Rate limiting is handled by middleware, but we can add additional checks here
+    # Validate and sanitize inputs
+    try:
+        phone_number = validate_phone_number(user_data.phone_number)
+        full_name = sanitize_string(user_data.full_name, max_length=100)
+        email = validate_email(user_data.email) if user_data.email else None
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Invalid input: {str(e)}"
+        )
+    
     # Check if user already exists
-    existing_user = await db.users.find_one({"phone_number": user_data.phone_number})
+    existing_user = await db.users.find_one({"phone_number": phone_number})
     if existing_user:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -29,8 +45,8 @@ async def register(
         )
     
     # Check email if provided
-    if user_data.email:
-        existing_email = await db.users.find_one({"email": user_data.email})
+    if email:
+        existing_email = await db.users.find_one({"email": email})
         if existing_email:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
@@ -42,9 +58,9 @@ async def register(
     
     # Create user document
     user_doc = {
-        "phone_number": user_data.phone_number,
+        "phone_number": phone_number,
         "password_hash": get_password_hash(user_data.password),
-        "full_name": user_data.full_name,
+        "full_name": full_name,
         "role": "merchant",
         "is_verified": False,
         "is_active": True,
@@ -55,8 +71,8 @@ async def register(
     }
     
     # Only add email if provided and not empty
-    if user_data.email and user_data.email.strip():
-        user_doc["email"] = user_data.email.strip()
+    if email:
+        user_doc["email"] = email
     
     result = await db.users.insert_one(user_doc)
     
@@ -70,17 +86,30 @@ async def register(
 
 @router.post("/verify-otp")
 async def verify_otp(
+    request: Request,
     otp_data: OTPVerify,
     db: AsyncIOMotorDatabase = Depends(get_database)
 ):
-    user = await db.users.find_one({"phone_number": otp_data.phone_number})
+    # Validate inputs
+    try:
+        phone_number = validate_phone_number(otp_data.phone_number)
+        otp = sanitize_string(otp_data.otp, max_length=10)
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Invalid input: {str(e)}"
+        )
+    
+    user = await db.users.find_one({"phone_number": phone_number})
     if not user:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="User not found"
         )
     
-    if user.get("otp") != otp_data.otp:
+    if user.get("otp") != otp:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Invalid OTP"
@@ -88,7 +117,7 @@ async def verify_otp(
     
     # Mark user as verified
     await db.users.update_one(
-        {"phone_number": otp_data.phone_number},
+        {"phone_number": phone_number},
         {
             "$set": {"is_verified": True},
             "$unset": {"otp": "", "otp_expires_at": ""}
@@ -99,10 +128,22 @@ async def verify_otp(
 
 @router.post("/login", response_model=Token)
 async def login(
+    request: Request,
     user_credentials: UserLogin,
     db: AsyncIOMotorDatabase = Depends(get_database)
 ):
-    user = await authenticate_user(db, user_credentials.phone_number, user_credentials.password)
+    # Validate phone number
+    try:
+        phone_number = validate_phone_number(user_credentials.phone_number)
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Invalid phone number: {str(e)}"
+        )
+    
+    user = await authenticate_user(db, phone_number, user_credentials.password)
     if not user:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,

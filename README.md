@@ -22,7 +22,7 @@ A scalable WhatsApp-based commerce platform for emerging markets, starting with 
 ```bash
 chmod +x setup.sh
 ./setup.sh
-cp backend/.env.example backend/.env
+
 # Edit backend/.env with your credentials
 ./start.sh
 ```
@@ -31,12 +31,12 @@ cp backend/.env.example backend/.env
 ```bash
 # Backend
 cd backend
-pip install -r requirements.txt
+pip3 install -r requirements.txt
 uvicorn main:app --reload
 
 # Frontend
 cd frontend
-python -m http.server 8080
+python3 -m http.server 8081
 ```
 
 See [SETUP.md](SETUP.md) for detailed setup instructions.

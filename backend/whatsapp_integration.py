@@ -9,6 +9,19 @@ class WhatsAppIntegration:
         self.phone_number_id = settings.whatsapp_phone_number_id
         self.base_url = "https://graph.facebook.com/v18.0"
     
+    async def send_message_safe(
+        self,
+        to_phone: str,
+        message: str
+    ) -> bool:
+        """Send a WhatsApp message safely (catching exceptions)"""
+        try:
+            result = await self.send_message(to_phone, message)
+            return result.get("success", False)
+        except Exception as e:
+            print(f"Error sending WhatsApp message to {to_phone}: {e}")
+            return False
+
     async def send_message(
         self,
         to_phone: str,
@@ -58,6 +71,7 @@ class WhatsAppIntegration:
                         "status": "sent"
                     }
                 else:
+                    print(f"WhatsApp API Error: {data}")
                     return {
                         "success": False,
                         "error": data.get("error", {}).get("message", "Failed to send message"),

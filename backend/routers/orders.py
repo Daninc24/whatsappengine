@@ -22,121 +22,46 @@ async def create_order(
     business_id: str,
     db: AsyncIOMotorDatabase = Depends(get_database)
 ):
-    # Verify business exists
-    business = await db.businesses.find_one({"_id": ObjectId(business_id)})
-    if not business:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Business not found"
+    from services.order_service import create_order_logic
+    from whatsapp_integration import send_order_confirmation
+    
+    # Convert items model to dict list
+    items_list = [{"product_id": item.product_id, "quantity": item.quantity, "product_name": item.product_name} 
+                  for item in order_data.items]
+    
+    # Create order using service
+    result = await create_order_logic(
+        db=db,
+        business_id=business_id,
+        customer_phone=order_data.customer_phone,
+        customer_name=order_data.customer_name,
+        items=items_list,
+        delivery_address=order_data.delivery_address,
+        notes=order_data.notes
+    )
+    
+    # Send WhatsApp confirmation
+    # We run this in background or just await it but catch errors so we don't fail the API request
+    try:
+        await send_order_confirmation(
+            customer_phone=result["customer_phone"],
+            business_name=result["business_name"],
+            order_number=result["order_number"],
+            customer_name=order_data.customer_name,
+            items=result["items"],
+            total=result["total"],
+            currency=result["currency"]
         )
-    
-    # Validate products and calculate totals
-    total_amount = 0
-    validated_items = []
-    
-    for item in order_data.items:
-        product = await db.products.find_one({"_id": ObjectId(item.product_id)})
-        if not product or not product["is_active"]:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail=f"Product {item.product_name} not available"
-            )
-        
-        if product["stock_quantity"] < item.quantity:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail=f"Insufficient stock for {item.product_name}"
-            )
-        
-        item_total = product["price"] * item.quantity
-        total_amount += item_total
-        
-        validated_items.append({
-            "product_id": str(product["_id"]),
-            "product_name": product["name"],
-            "price": product["price"],
-            "quantity": item.quantity,
-            "total": item_total
-        })
-    
-    # Generate unique order number
-    order_number = generate_order_number()
-    while await db.orders.find_one({"order_number": order_number}):
-        order_number = generate_order_number()
-    
-    # Create order document
-    current_time = get_current_timestamp()
-    order_doc = {
-        "business_id": business_id,
-        "order_number": order_number,
-        "customer_phone": order_data.customer_phone,
-        "customer_name": order_data.customer_name,
-        "items": validated_items,
-        "subtotal": total_amount,
-        "tax": 0.0,  # Add tax calculation if needed
-        "total": total_amount,
-        "status": "pending",
-        "delivery_address": order_data.delivery_address,
-        "notes": order_data.notes,
-        "whatsapp_message_id": None,
-        "created_at": current_time,
-        "updated_at": current_time
-    }
-    
-    result = await db.orders.insert_one(order_doc)
-    
-    # Update product stock
-    for item in validated_items:
-        await db.products.update_one(
-            {"_id": ObjectId(item["product_id"])},
-            {"$inc": {"stock_quantity": -item["quantity"]}}
-        )
-    
-    # Update or create customer record
-    await update_customer_record(db, business_id, order_data.customer_phone, order_data.customer_name, total_amount)
+    except Exception as e:
+        print(f"Failed to send WhatsApp confirmation: {e}")
+        # Don't raise exception, order is already created
     
     return {
         "message": "Order created successfully",
-        "order_id": str(result.inserted_id),
-        "order_number": order_number,
-        "total": total_amount
+        "order_id": result["order_id"],
+        "order_number": result["order_number"],
+        "total": result["total"]
     }
-
-async def update_customer_record(db, business_id: str, phone: str, name: str, order_amount: float):
-    """Update customer statistics"""
-    current_time = get_current_timestamp()
-    customer = await db.customers.find_one({
-        "business_id": business_id,
-        "phone_number": phone
-    })
-    
-    if customer:
-        await db.customers.update_one(
-            {"_id": customer["_id"]},
-            {
-                "$inc": {
-                    "total_orders": 1,
-                    "total_spent": order_amount
-                },
-                "$set": {
-                    "name": name,  # Update name in case it changed
-                    "last_order_date": current_time,
-                    "updated_at": current_time
-                }
-            }
-        )
-    else:
-        customer_doc = {
-            "business_id": business_id,
-            "phone_number": phone,
-            "name": name,
-            "total_orders": 1,
-            "total_spent": order_amount,
-            "last_order_date": current_time,
-            "created_at": current_time,
-            "updated_at": current_time
-        }
-        await db.customers.insert_one(customer_doc)
 
 @router.get("/", response_model=List[dict])
 async def get_my_orders(

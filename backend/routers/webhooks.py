@@ -23,9 +23,19 @@ async def whatsapp_webhook(
         body = await request.body()
         data = json.loads(body)
         
-        # Verify webhook (in production, verify signature)
-        if not verify_whatsapp_webhook(body, request.headers.get("X-Hub-Signature-256", "")):
-            raise HTTPException(status_code=401, detail="Invalid signature")
+        # Verify webhook signature (required in production)
+        if settings.environment == "production" or settings.whatsapp_webhook_secret:
+            signature = request.headers.get("X-Hub-Signature-256", "")
+            if not verify_whatsapp_webhook(body, signature):
+                raise HTTPException(
+                    status_code=status.HTTP_401_UNAUTHORIZED,
+                    detail="Invalid webhook signature"
+                )
+        elif settings.environment == "development":
+            # In development, log if signature is missing but don't fail
+            signature = request.headers.get("X-Hub-Signature-256", "")
+            if signature and not verify_whatsapp_webhook(body, signature):
+                print("Warning: Invalid webhook signature in development mode")
         
         # Process webhook data
         if "entry" in data:
@@ -37,9 +47,14 @@ async def whatsapp_webhook(
         
         return {"status": "ok"}
     
+    except HTTPException:
+        raise
     except Exception as e:
         print(f"WhatsApp webhook error: {e}")
-        return {"status": "error", "message": str(e)}
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Error processing webhook"
+        )
 
 @router.get("/whatsapp")
 async def verify_whatsapp_webhook(
@@ -116,23 +131,64 @@ async def create_order_from_whatsapp(
     db: AsyncIOMotorDatabase
 ):
     """Create order from WhatsApp message"""
-    # This is a simplified version - enhance based on your needs
-    # You would need to match product names to actual products
-    # and handle customer information
+    from services.order_service import create_order_logic
+    from whatsapp_integration import send_order_confirmation, whatsapp
     
-    # For now, just log the order attempt
-    current_time = get_current_timestamp()
-    webhook_log = {
-        "type": "whatsapp_order",
-        "business_id": business_id,
-        "customer_phone": customer_phone,
-        "message_id": message_id,
-        "order_data": order_data,
-        "processed": False,
-        "created_at": current_time
-    }
-    
-    await db.webhooks.insert_one(webhook_log)
+    try:
+        # Create order using service
+        # order_data["items"] contains [{"product_name": "...", "quantity": ...}]
+        # create_order_logic will handle looking up products by name
+        
+        # We need a customer name. For WhatsApp, we might not have it if it's new.
+        # process_whatsapp_message extracts contact_name but it's not passed here yet.
+        # We might need to fetch it or default it.
+        # For now let's default to "WhatsApp Customer" if we don't have better info
+        # ideally we should pass it from process_whatsapp_message
+        
+        result = await create_order_logic(
+            db=db,
+            business_id=business_id,
+            customer_phone=customer_phone,
+            customer_name="WhatsApp Customer", # Placeholder, should be improved
+            items=order_data["items"],
+            whatsapp_message_id=message_id,
+            notes=f"Order via WhatsApp (Message ID: {message_id})"
+        )
+        
+        # Send confirmation
+        await send_order_confirmation(
+            customer_phone=result["customer_phone"],
+            business_name=result["business_name"],
+            order_number=result["order_number"],
+            customer_name=result["customer_name"], # This will be what we passed in
+            items=result["items"],
+            total=result["total"],
+            currency=result["currency"]
+        )
+        
+    except Exception as e:
+        print(f"Failed to create order from WhatsApp: {e}")
+        # Log failure
+        current_time = get_current_timestamp()
+        webhook_log = {
+            "type": "whatsapp_order_failed",
+            "business_id": business_id,
+            "customer_phone": customer_phone,
+            "message_id": message_id,
+            "order_data": order_data,
+            "error": str(e),
+            "created_at": current_time
+        }
+        await db.webhooks.insert_one(webhook_log)
+        
+        # Optionally send error message back to user
+        try:
+            await whatsapp.send_message(
+                customer_phone, 
+                "We received your order request but couldn't process it. Please check if product names are correct and try again, or visit our store link."
+            )
+        except:
+            pass
 
 @router.post("/mpesa")
 async def mpesa_webhook(
@@ -143,6 +199,17 @@ async def mpesa_webhook(
     try:
         body = await request.body()
         data = json.loads(body)
+        
+        # Verify M-Pesa webhook (if secret is configured)
+        if settings.mpesa_webhook_secret:
+            # M-Pesa doesn't use standard webhook signatures
+            # Instead, validate the request comes from M-Pesa IP ranges
+            # For now, we'll validate the structure
+            if not validate_mpesa_webhook(data):
+                raise HTTPException(
+                    status_code=status.HTTP_401_UNAUTHORIZED,
+                    detail="Invalid M-Pesa webhook data"
+                )
         
         # Process M-Pesa callback
         if "Body" in data and "stkCallback" in data["Body"]:
@@ -204,21 +271,69 @@ async def mpesa_webhook(
         return {"ResultCode": 1, "ResultDesc": "Error"}
 
 def verify_whatsapp_webhook(payload: bytes, signature: str) -> bool:
-    """Verify WhatsApp webhook signature"""
+    """
+    Verify WhatsApp webhook signature using HMAC SHA256
+    
+    Args:
+        payload: Raw request body bytes
+        signature: Signature from X-Hub-Signature-256 header
+    
+    Returns:
+        True if signature is valid, False otherwise
+    """
     if not signature:
         return False
     
+    # Get webhook secret (prefer webhook_secret, fallback to token)
+    webhook_secret = settings.whatsapp_webhook_secret or settings.whatsapp_token
+    if not webhook_secret:
+        # In development without credentials, allow if signature is not provided
+        return signature == ""
+    
     try:
-        # Remove 'sha256=' prefix
-        signature = signature.replace("sha256=", "")
+        # Remove 'sha256=' prefix if present
+        signature = signature.replace("sha256=", "").strip()
         
-        # Calculate expected signature
+        # Calculate expected signature using HMAC SHA256
         expected_signature = hmac.new(
-            settings.whatsapp_token.encode(),
+            webhook_secret.encode('utf-8'),
             payload,
             hashlib.sha256
         ).hexdigest()
         
+        # Use constant-time comparison to prevent timing attacks
         return hmac.compare_digest(signature, expected_signature)
-    except:
+    except Exception as e:
+        print(f"Error verifying WhatsApp webhook signature: {e}")
+        return False
+
+def validate_mpesa_webhook(data: dict) -> bool:
+    """
+    Validate M-Pesa webhook data structure
+    
+    Args:
+        data: Parsed webhook JSON data
+    
+    Returns:
+        True if data structure is valid, False otherwise
+    """
+    try:
+        # M-Pesa STK Push callback structure
+        if "Body" not in data:
+            return False
+        
+        body = data["Body"]
+        if "stkCallback" not in body:
+            return False
+        
+        stk_callback = body["stkCallback"]
+        
+        # Required fields
+        required_fields = ["ResultCode", "ResultDesc", "MerchantRequestID", "CheckoutRequestID"]
+        for field in required_fields:
+            if field not in stk_callback:
+                return False
+        
+        return True
+    except Exception:
         return False

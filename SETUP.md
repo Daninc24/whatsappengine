@@ -37,7 +37,7 @@ Copy `backend/.env.example` to `backend/.env` and update with your credentials:
 
 ## URLs
 
-- **Frontend**: http://localhost:8080
+- **Frontend**: http://localhost:8081 (or 8080 with start_dev.sh)
 - **Backend API**: http://localhost:8000
 - **API Documentation**: http://localhost:8000/docs
 

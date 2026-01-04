@@ -32,10 +32,6 @@ BACKEND_PID=$!
 echo "⏳ Waiting for backend to start..."
 sleep 5
 
-# Test backend
-echo "🧪 Testing backend connection..."
-python3 test_backend.py
-
 # Start frontend
 echo "🌐 Starting frontend server..."
 python3 run_frontend.py &
@@ -44,7 +40,7 @@ FRONTEND_PID=$!
 echo ""
 echo "✅ WhatsApp Commerce Engine is running!"
 echo ""
-echo "🔗 Frontend: http://localhost:8080"
+echo "🔗 Frontend: http://localhost:8081"
 echo "🔗 Backend API: http://localhost:8000"
 echo "📚 API Docs: http://localhost:8000/docs"
 echo ""

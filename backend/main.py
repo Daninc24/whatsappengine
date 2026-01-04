@@ -10,6 +10,9 @@ import os
 from database import init_db
 from routers import auth, merchants, products, orders, payments, webhooks, store, customers
 from config import settings
+from middleware import RateLimitMiddleware, SecurityHeadersMiddleware, limiter
+from slowapi.errors import RateLimitExceeded
+from slowapi import _rate_limit_exceeded_handler
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -26,23 +29,45 @@ app = FastAPI(
     lifespan=lifespan
 )
 
-# CORS middleware
+# Initialize rate limiter
+app.state.limiter = limiter
+app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
+
+# Security headers middleware (applied first)
+app.add_middleware(SecurityHeadersMiddleware)
+
+# Rate limiting middleware
+if settings.environment != "development":
+    app.add_middleware(
+        RateLimitMiddleware,
+        calls=settings.rate_limit_per_minute,
+        period=60
+    )
+
+# CORS middleware - production-ready configuration
+allowed_origins = settings.allowed_origins.copy()
+if settings.environment == "development":
+    # In development, allow localhost variations
+    allowed_origins.extend([
+        "http://0.0.0.0:8080",
+        "http://0.0.0.0:8081",
+        "http://0.0.0.0:3000",
+        "http://localhost:8080",
+        "http://localhost:8081",
+        "http://localhost:3000",
+        "http://127.0.0.1:8080",
+        "http://127.0.0.1:8081",
+        "http://127.0.0.1:3000"
+    ])
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        "http://localhost:8080", 
-        "http://127.0.0.1:8080", 
-        "http://0.0.0.0:8080",
-        "http://localhost:8081", 
-        "http://127.0.0.1:8081", 
-        "http://0.0.0.0:8081",
-        "http://localhost:3000",
-        "http://127.0.0.1:3000",
-        "*"  # Allow all origins for development
-    ],
+    allow_origins=allowed_origins,
     allow_credentials=True,
-    allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS", "PATCH"],
+    allow_headers=["Content-Type", "Authorization", "X-Requested-With"],
+    expose_headers=["X-Total-Count", "X-Page-Count"],
+    max_age=3600,  # Cache preflight requests for 1 hour
 )
 
 # Include routers
